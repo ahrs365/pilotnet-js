@@ -96,6 +96,34 @@ await pilotnet.load('file://./my_model/model.json');
 const prediction = await pilotnet.predictSteering(image);
 ```
 
+## Network Visualization
+
+This project includes an interactive web-based visualization tool to explore the PilotNet architecture and visualize feature maps from each convolutional layer.
+
+### How to Use the Visualization
+
+1. Open `visualize.html` in a web browser (Chrome, Firefox, or Safari recommended)
+2. The page will automatically display the complete network architecture
+3. Upload your own image or click "使用随机示例图片" to generate a sample road image
+4. View the feature maps from all 5 convolutional layers
+
+### Features
+
+- **Network Architecture Visualization**: Interactive display of all layers with detailed information about each layer's configuration and shape
+- **Feature Map Visualization**: View activation maps from all convolutional layers (conv1 through conv5)
+- **Interactive Interface**: Click on any feature map to view it in full size
+- **Model Statistics**: See total layers, parameters, and architecture details at a glance
+
+### Browser API Methods
+
+The browser version (`src/pilotnet-browser.js`) includes additional methods for visualization:
+
+- `getLayerActivations(imageInput)` - Get activation tensors from all convolutional layers
+  - Returns: Promise<Object> with layer names as keys and activation tensors as values
+
+- `getArchitectureInfo()` - Get detailed information about each layer
+  - Returns: Array of layer information objects including name, type, shapes, and configuration
+
 ## Examples
 
 Run the included examples:
@@ -110,6 +138,8 @@ node examples/training_example.js
 # Run tests
 npm test
 ```
+
+For network visualization, simply open `visualize.html` in your web browser - no server required!
 
 ## API Reference
 
@@ -151,6 +181,13 @@ npm test
 - `load(path)` - Load a saved model
   - `path`: Model path (e.g., 'file://./model/model.json')
   - Returns: Promise
+
+- `getLayerActivations(imageInput)` - Get activations from all convolutional layers
+  - `imageInput`: Input image tensor [1, height, width, channels]
+  - Returns: Promise<Object> - Object with layer names as keys and activation tensors as values
+
+- `getArchitectureInfo()` - Get detailed model architecture information
+  - Returns: Array of layer information objects
 
 - `dispose()` - Free model memory
 
@@ -194,11 +231,13 @@ const degrees = radians * (180 / Math.PI);
 ```
 pilotnet-js/
 ├── src/
-│   └── pilotnet.js          # Main PilotNet implementation
+│   ├── pilotnet.js          # Main PilotNet implementation (Node.js)
+│   └── pilotnet-browser.js  # Browser version for visualization
 ├── examples/
 │   ├── basic_usage.js       # Basic usage example
 │   ├── training_example.js  # Training example
 │   └── test.js             # Test suite
+├── visualize.html           # Interactive network visualization tool
 ├── package.json
 └── README.md
 ```
