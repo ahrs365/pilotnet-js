@@ -1,0 +1,23 @@
+{
+  "name": "pilotnet-js",
+  "version": "1.0.0",
+  "description": "PilotNet implementation in TensorFlow.js - An End-to-End learning model for autonomous driving",
+  "main": "src/pilotnet.js",
+  "scripts": {
+    "test": "node examples/test.js"
+  },
+  "keywords": [
+    "tensorflow",
+    "tensorflowjs",
+    "pilotnet",
+    "autonomous-driving",
+    "deep-learning",
+    "neural-network"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.15.0",
+    "@tensorflow/tfjs-node": "^4.15.0"
+  }
+}
