@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PilotNet 网络架构可视化</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+    <script src="src/pilotnet-browser.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 1.1em;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section-title {
+            font-size: 1.8em;
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        /* 架构可视化样式 */
+        #architecture-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .layer-box {
+            background: white;
+            border-left: 5px solid #667eea;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .layer-box:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .layer-box.conv {
+            border-left-color: #667eea;
+        }
+
+        .layer-box.dense {
+            border-left-color: #764ba2;
+        }
+
+        .layer-box.other {
+            border-left-color: #48bb78;
+        }
+
+        .layer-name {
+            font-weight: bold;
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .layer-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .layer-info-item {
+            display: flex;
+            gap: 5px;
+        }
+
+        .layer-info-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        /* 图片上传区域 */
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .upload-area {
+            width: 100%;
+            max-width: 600px;
+            padding: 40px;
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9fa;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f0f8;
+        }
+
+        .upload-area.dragover {
+            border-color: #48bb78;
+            background: #e6ffed;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        .button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* 预览区域 */
+        #preview-section {
+            display: none;
+            margin-top: 20px;
+        }
+
+        #preview-image {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 特征图可视化 */
+        #feature-maps-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .feature-map-layer {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .feature-map-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .feature-map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 8px;
+        }
+
+        .feature-map-canvas {
+            width: 100%;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .feature-map-canvas:hover {
+            transform: scale(1.1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2em;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        /* 模态框样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            max-width: 90%;
+            max-height: 90%;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 PilotNet 网络架构可视化</h1>
+        <p class="subtitle">基于 NVIDIA 端到端自动驾驶深度学习模型</p>
+
+        <!-- 模型统计信息 -->
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="total-layers">-</div>
+                <div class="stat-label">总层数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="conv-layers">5</div>
+                <div class="stat-label">卷积层</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="fc-layers">5</div>
+                <div class="stat-label">全连接层</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="total-params">-</div>
+                <div class="stat-label">总参数量</div>
+            </div>
+        </div>
+
+        <!-- 网络架构可视化 -->
+        <div class="section">
+            <h2 class="section-title">📊 网络架构</h2>
+            <div id="architecture-container">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    正在加载模型架构...
+                </div>
+            </div>
+        </div>
+
+        <!-- 图片上传 -->
+        <div class="section">
+            <h2 class="section-title">🖼️ 上传图片查看特征图</h2>
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">点击或拖拽图片到此处</div>
+                    <input type="file" id="fileInput" accept="image/*">
+                </div>
+                <button class="button" id="generateSampleBtn">或使用随机示例图片</button>
+
+                <div id="preview-section">
+                    <h3 style="margin-bottom: 15px; color: #333;">输入图片预览</h3>
+                    <img id="preview-image" alt="Preview">
+                </div>
+            </div>
+        </div>
+
+        <!-- 特征图可视化 -->
+        <div class="section" id="feature-section" style="display: none;">
+            <h2 class="section-title">🔍 卷积层特征图可视化</h2>
+            <div id="feature-maps-container"></div>
+        </div>
+    </div>
+
+    <!-- 模态框 -->
+    <div class="modal" id="imageModal">
+        <img class="modal-content" id="modalImage">
+    </div>
+
+    <script>
+        let pilotNet;
+        let currentImage = null;
+
+        // 初始化模型
+        async function initModel() {
+            try {
+                pilotNet = new PilotNet();
+                pilotNet.buildModel([66, 200, 3]);
+                pilotNet.compile();
+
+                displayArchitecture();
+                updateStats();
+            } catch (error) {
+                console.error('模型初始化失败:', error);
+                document.getElementById('architecture-container').innerHTML =
+                    '<div class="loading" style="color: red;">模型初始化失败: ' + error.message + '</div>';
+            }
+        }
+
+        // 显示网络架构
+        function displayArchitecture() {
+            const archInfo = pilotNet.getArchitectureInfo();
+            const container = document.getElementById('architecture-container');
+            container.innerHTML = '';
+
+            archInfo.forEach((layer, index) => {
+                const layerDiv = document.createElement('div');
+                const layerType = layer.className.includes('Conv') ? 'conv' :
+                                 layer.className.includes('Dense') ? 'dense' : 'other';
+                layerDiv.className = `layer-box ${layerType}`;
+
+                let layerDetails = '';
+                if (layer.className === 'Conv2D') {
+                    const config = layer.config;
+                    layerDetails = `
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">卷积核数量:</span>
+                            <span>${config.filters}</span>
+                        </div>
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">卷积核大小:</span>
+                            <span>${config.kernelSize.join('×')}</span>
+                        </div>
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">步长:</span>
+                            <span>${config.strides.join('×')}</span>
+                        </div>
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">激活函数:</span>
+                            <span>${config.activation}</span>
+                        </div>
+                    `;
+                } else if (layer.className === 'Dense') {
+                    const config = layer.config;
+                    layerDetails = `
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">神经元数量:</span>
+                            <span>${config.units}</span>
+                        </div>
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">激活函数:</span>
+                            <span>${config.activation || 'none'}</span>
+                        </div>
+                    `;
+                }
+
+                layerDiv.innerHTML = `
+                    <div class="layer-name">${index + 1}. ${layer.name} (${layer.className})</div>
+                    <div class="layer-info">
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">输入形状:</span>
+                            <span>${JSON.stringify(layer.inputShape)}</span>
+                        </div>
+                        <div class="layer-info-item">
+                            <span class="layer-info-label">输出形状:</span>
+                            <span>${JSON.stringify(layer.outputShape)}</span>
+                        </div>
+                        ${layerDetails}
+                    </div>
+                `;
+
+                container.appendChild(layerDiv);
+            });
+        }
+
+        // 更新统计信息
+        function updateStats() {
+            const archInfo = pilotNet.getArchitectureInfo();
+            document.getElementById('total-layers').textContent = archInfo.length;
+
+            // 计算总参数量
+            let totalParams = 0;
+            pilotNet.model.layers.forEach(layer => {
+                const weights = layer.getWeights();
+                weights.forEach(w => {
+                    const shape = w.shape;
+                    const params = shape.reduce((a, b) => a * b, 1);
+                    totalParams += params;
+                });
+            });
+
+            document.getElementById('total-params').textContent =
+                totalParams.toLocaleString();
+        }
+
+        // 图片上传处理
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewSection = document.getElementById('preview-section');
+        const previewImage = document.getElementById('preview-image');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleImageFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                handleImageFile(file);
+            }
+        });
+
+        // 处理图片文件
+        async function handleImageFile(file) {
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                previewImage.src = e.target.result;
+                previewSection.style.display = 'block';
+
+                // 加载并处理图片
+                const img = new Image();
+                img.onload = async () => {
+                    await processImage(img);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 生成示例图片
+        document.getElementById('generateSampleBtn').addEventListener('click', async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 200;
+            canvas.height = 66;
+            const ctx = canvas.getContext('2d');
+
+            // 生成渐变背景模拟道路
+            const gradient = ctx.createLinearGradient(0, 0, 0, 66);
+            gradient.addColorStop(0, '#87CEEB'); // 天空蓝
+            gradient.addColorStop(0.5, '#90EE90'); // 草地绿
+            gradient.addColorStop(1, '#696969'); // 道路灰
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 200, 66);
+
+            // 添加道路标记
+            ctx.fillStyle = '#FFFF00';
+            ctx.fillRect(95, 40, 10, 5);
+            ctx.fillRect(95, 50, 10, 5);
+            ctx.fillRect(95, 60, 10, 5);
+
+            previewImage.src = canvas.toDataURL();
+            previewSection.style.display = 'block';
+
+            const img = new Image();
+            img.onload = async () => {
+                await processImage(img);
+            };
+            img.src = canvas.toDataURL();
+        });
+
+        // 处理图片并显示特征图
+        async function processImage(img) {
+            try {
+                document.getElementById('feature-section').style.display = 'block';
+                const container = document.getElementById('feature-maps-container');
+                container.innerHTML = '<div class="loading"><div class="spinner"></div>正在生成特征图...</div>';
+
+                // 将图片转换为tensor并调整大小
+                const tensor = tf.browser.fromPixels(img)
+                    .resizeNearestNeighbor([66, 200])
+                    .toFloat()
+                    .div(255.0)
+                    .expandDims(0);
+
+                currentImage = tensor;
+
+                // 获取所有卷积层的激活
+                const activations = await pilotNet.getLayerActivations(tensor);
+
+                // 显示特征图
+                container.innerHTML = '';
+                for (const [layerName, activation] of Object.entries(activations)) {
+                    const layerDiv = document.createElement('div');
+                    layerDiv.className = 'feature-map-layer';
+
+                    const shape = activation.shape;
+                    const numFilters = shape[3];
+
+                    layerDiv.innerHTML = `
+                        <div class="feature-map-title">
+                            ${layerName} - ${numFilters} 个特征图 (${shape[1]}×${shape[2]})
+                        </div>
+                        <div class="feature-map-grid" id="grid-${layerName}"></div>
+                    `;
+
+                    container.appendChild(layerDiv);
+
+                    const grid = document.getElementById(`grid-${layerName}`);
+
+                    // 显示每个特征图
+                    for (let i = 0; i < numFilters; i++) {
+                        const canvas = document.createElement('canvas');
+                        canvas.className = 'feature-map-canvas';
+                        canvas.width = shape[2];
+                        canvas.height = shape[1];
+
+                        // 提取单个特征图
+                        const featureMap = tf.tidy(() => {
+                            return activation.slice([0, 0, 0, i], [1, shape[1], shape[2], 1])
+                                .squeeze();
+                        });
+
+                        // 绘制特征图
+                        await drawFeatureMap(canvas, featureMap);
+
+                        canvas.addEventListener('click', () => {
+                            showModal(canvas.toDataURL());
+                        });
+
+                        grid.appendChild(canvas);
+
+                        featureMap.dispose();
+                    }
+                }
+
+            } catch (error) {
+                console.error('处理图片失败:', error);
+                const container = document.getElementById('feature-maps-container');
+                container.innerHTML = '<div class="loading" style="color: red;">处理失败: ' + error.message + '</div>';
+            }
+        }
+
+        // 绘制特征图到canvas
+        async function drawFeatureMap(canvas, featureMapTensor) {
+            const ctx = canvas.getContext('2d');
+            const data = await featureMapTensor.data();
+            const [height, width] = featureMapTensor.shape;
+
+            // 找到最小值和最大值用于归一化
+            let min = Infinity;
+            let max = -Infinity;
+            for (let i = 0; i < data.length; i++) {
+                if (data[i] < min) min = data[i];
+                if (data[i] > max) max = data[i];
+            }
+
+            const range = max - min || 1;
+
+            // 创建图像数据
+            const imageData = ctx.createImageData(width, height);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const i = y * width + x;
+                    const normalized = (data[i] - min) / range;
+                    const value = Math.floor(normalized * 255);
+
+                    const idx = i * 4;
+                    // 使用热力图颜色方案
+                    imageData.data[idx] = value;     // R
+                    imageData.data[idx + 1] = value; // G
+                    imageData.data[idx + 2] = value; // B
+                    imageData.data[idx + 3] = 255;   // A
+                }
+            }
+
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // 模态框显示
+        const modal = document.getElementById('imageModal');
+        const modalImage = document.getElementById('modalImage');
+
+        function showModal(imageSrc) {
+            modalImage.src = imageSrc;
+            modal.classList.add('active');
+        }
+
+        modal.addEventListener('click', () => {
+            modal.classList.remove('active');
+        });
+
+        // 页面加载时初始化
+        window.addEventListener('load', initModel);
+    </script>
+</body>
+</html>

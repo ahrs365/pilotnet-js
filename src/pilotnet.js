@@ -262,6 +262,53 @@ class PilotNet {
   }
 
   /**
+   * Get activations from all convolutional layers
+   * @param {tf.Tensor} imageInput - Input image with shape [1, height, width, channels]
+   * @returns {Promise<Object>} Object containing layer names and their activation tensors
+   */
+  async getLayerActivations(imageInput) {
+    if (!this.model) {
+      throw new Error('Model must be built before getting activations. Call buildModel() first.');
+    }
+
+    const layerNames = ['conv1', 'conv2', 'conv3', 'conv4', 'conv5'];
+    const activations = {};
+
+    for (const layerName of layerNames) {
+      const layer = this.model.getLayer(layerName);
+      const tempModel = tf.model({
+        inputs: this.model.input,
+        outputs: layer.output
+      });
+
+      const activation = tempModel.predict(imageInput);
+      activations[layerName] = activation;
+
+      tempModel.dispose();
+    }
+
+    return activations;
+  }
+
+  /**
+   * Get model architecture information
+   * @returns {Array} Array of layer information objects
+   */
+  getArchitectureInfo() {
+    if (!this.model) {
+      throw new Error('Model must be built before getting architecture info. Call buildModel() first.');
+    }
+
+    return this.model.layers.map(layer => ({
+      name: layer.name,
+      className: layer.getClassName(),
+      outputShape: layer.outputShape,
+      inputShape: layer.inputShape,
+      config: layer.getConfig()
+    }));
+  }
+
+  /**
    * Dispose of the model and free memory
    */
   dispose() {
